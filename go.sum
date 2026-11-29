@@ -46,8 +46,8 @@ github.com/munnerz/goautoneg v0.0.0-20191010083416-a7dc8b61c822 h1:C3w9PqII01/Oq
 github.com/munnerz/goautoneg v0.0.0-20191010083416-a7dc8b61c822/go.mod h1:+n7T8mK8HuQTcFwEeznm/DIxMOiR9yIdICNftLE1DvQ=
 github.com/oekit/concurrency v0.41.0 h1:UaPSTiYZPgl7piOLCH9XAGUpkCwXCrXOGW2EpShdzwg=
 github.com/oekit/concurrency v0.41.0/go.mod h1:sWISMlH/LWDiheGaS6Aee+Gh0Gas3FJpxE/rtxac3sU=
-github.com/oekit/core v0.18.0 h1:NMRR5wwmDJvlQJSDTx9ppUt+EUhdVavDTue4/UiQLpE=
-github.com/oekit/core v0.18.0/go.mod h1:1GqGty9VMvHqtrxgxmXiCcVRN4jy9QVLbr/ifVWHeaA=
+github.com/oekit/core v0.19.0 h1:BCATGYKIy+3+UqvmV2DmGrb5YMEihu9Rnm5qtrBYzxQ=
+github.com/oekit/core v0.19.0/go.mod h1:ZP8x4VHUUVyJ/PKpo4qeEwqAaxrJTxXd+VJwooHDmc8=
 github.com/oekit/logx v0.13.0 h1:SSX7DCTvy1DZxRwYXfcKSuPFE5mGfOSWc5nCQNRy1mc=
 github.com/oekit/logx v0.13.0/go.mod h1:aIxiaegg9jzyvXhGXNcjq7ljAdVC2ERUCHqGN+thui0=
 github.com/oekit/pkg v0.62.0 h1:orcWYi7YpLnumdaQGig0Az7431Cy9d0hEMIG/oWUo3k=
