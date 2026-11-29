@@ -2,6 +2,10 @@
 
 所有 notable 变更记录如下。格式参考 [Keep a Changelog](https://keepachangelog.com/)。
 
+## [Unreleased]
+
+- refactor：`registry.Registrar.Close` 防重入收编组件自身 sync.Once（matrix-tools code_pattern_gate B1，2026-11-28 治理波存量燃尽；签名不变，零 breaking）。closed 终态闸语义不变：重复调用首次之外立即返回 nil（regs 本就整体清空、失败条目无 Close 级重试路径，行为等价）。同仓另三条 Close 存量（distlock EtcdLocker、registry ConfigStore/Subscriber）**留级不改**：三者均为「可重启/可重试 Close」语义（失败条目留账重试、Close 后重建订阅/监听经 retired 槽位交接），整段 sync.Once 会改变文档化行为，需单独设计。
+
 ## [v0.4.0] — 2026-11-29
 
 - refactor(registry)!: 裸 Option 改名 RegistryOption/RegistryOptionFunc（#240）——对齐同仓 distlock 的 EtcdLockerOption 风格，消除同仓双风格；硬规则「Option 命名 XxxOption 禁裸 Option」的漏网之处。工作区零外部导入者；传 WithPrefix()/WithGroup()/WithTTL() 工厂的调用方零改动，仅显式写 registry.Option 类型名的调用方需跟改。

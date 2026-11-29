@@ -37,6 +37,10 @@ type Registrar struct {
 	mu     sync.Mutex
 	regs   map[string]*registration // 实例键 → 监护状态
 	closed bool
+	// closeOnce 守护 Close 防重入（仓规「Close + sync.Once」，2026-11-28
+	// 治理波 B1 契约燃尽）：closed 终态闸语义不变——重复调用首次之外立即
+	// 返回 nil（regs 本就整体清空、失败条目无 Close 级重试路径，行为等价）。
+	closeOnce sync.Once
 }
 
 type registration struct {
@@ -171,23 +175,26 @@ func (r *Registrar) Deregister(ctx context.Context, inst regcore.Instance) error
 }
 
 // Close 注销全部实例并拒绝后续 Register（幂等）。
+//
+// 防重入（2026-11-28 治理波 B1 契约燃尽）：收编组件自身 sync.Once——首次
+// 之外立即返回 nil。行为与此前等价：closed 置位后重入本就是「锁内空转」
+// 返回 nil；stop 失败的条目本就随 regs 整体清空而不存在 Close 级重试路径
+// （逐条重试走 Deregister）。
 func (r *Registrar) Close(ctx context.Context) error {
-	r.mu.Lock()
-	if r.closed {
-		r.mu.Unlock()
-		return nil
-	}
-	r.closed = true
-	regs := r.regs
-	r.regs = make(map[string]*registration)
-	r.mu.Unlock()
-
 	var errs []error
-	for key, reg := range regs {
-		if err := r.stop(ctx, reg); err != nil {
-			errs = append(errs, pkgerrors.Wrapf(err, "%s", key))
+	r.closeOnce.Do(func() {
+		r.mu.Lock()
+		r.closed = true
+		regs := r.regs
+		r.regs = make(map[string]*registration)
+		r.mu.Unlock()
+
+		for key, reg := range regs {
+			if err := r.stop(ctx, reg); err != nil {
+				errs = append(errs, pkgerrors.Wrapf(err, "%s", key))
+			}
 		}
-	}
+	})
 	return errors.Join(errs...)
 }
 
