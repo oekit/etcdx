@@ -2,6 +2,12 @@
 
 所有 notable 变更记录如下。格式参考 [Keep a Changelog](https://keepachangelog.com/)。
 
+## [v0.4.0] — 2026-11-29
+
+- refactor(registry)!: 裸 Option 改名 RegistryOption/RegistryOptionFunc（#240）——对齐同仓 distlock 的 EtcdLockerOption 风格，消除同仓双风格；硬规则「Option 命名 XxxOption 禁裸 Option」的漏网之处。工作区零外部导入者；传 WithPrefix()/WithGroup()/WithTTL() 工厂的调用方零改动，仅显式写 registry.Option 类型名的调用方需跟改。
+
+关联问题单：etcdx#240。
+
 ## [v0.3.8] — 2026-11-23
 
 - build: 依赖地板对齐（矩阵地板波次）——新地板：github.com/oekit/pkg v0.60.0 。零行为变化；已发布产物的 go.mod 地板此前滞后于矩阵登记版本，本版把新地板焊进已发布产物。
