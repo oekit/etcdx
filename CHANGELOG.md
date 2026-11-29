@@ -4,7 +4,7 @@
 
 ## [v0.4.1] — 2026-11-30
 
-- refactor：`registry.Registrar.Close` 防重入收编组件自身 sync.Once（matrix-tools code_pattern_gate B1，2026-11-28 治理波存量燃尽；签名不变，零 breaking）。closed 终态闸语义不变：重复调用首次之外立即返回 nil（regs 本就整体清空、失败条目无 Close 级重试路径，行为等价）。同仓另三条 Close 存量（distlock EtcdLocker、registry ConfigStore/Subscriber）**留级不改**：三者均为「可重启/可重试 Close」语义（失败条目留账重试、Close 后重建订阅/监听经 retired 槽位交接），整段 sync.Once 会改变文档化行为，需单独设计。
+- refactor：`registry.Registrar.Close` 防重入收编组件自身 sync.Once（matrix-tools code_pattern_gate B1，2026-11-28 治理波存量燃尽，oekit#262 台账项；签名不变，零 breaking）。closed 终态闸语义不变：重复调用首次之外立即返回 nil（regs 本就整体清空、失败条目无 Close 级重试路径，行为等价）。同仓另三条 Close 存量（distlock EtcdLocker、registry ConfigStore/Subscriber）**留级不改**：三者均为「可重启/可重试 Close」语义（失败条目留账重试、Close 后重建订阅/监听经 retired 槽位交接），整段 sync.Once 会改变文档化行为，需单独设计。
 
 ## [v0.4.0] — 2026-11-29
 
