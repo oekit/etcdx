@@ -25,8 +25,10 @@ type fakeLocker struct {
 	unlockKey string          // Unlock 收到的 key
 	unlockOwn string          // Unlock 收到的 ownerID
 	unlockCtx context.Context // Unlock 收到的 ctx（验证 WithoutCancel 纪律）
-	// #428 口径（pkg v0.47.0）：解耦判定点在 Unlock 调用时——ReleaseUncancelable
-	// 的 defer cancel 会让事后 Err() 恒 Canceled；释放 ctx 必须带 deadline。
+	// 解耦判定点在 Unlock 调用时（#123）：ReleaseUncancelable 的 defer cancel
+	// 会让事后 Err() 恒 Canceled。pkg v0.68.0 起释放上界改弃子墙钟
+	// （besteffort.Do，redisx#296）——释放 ctx 为 WithoutCancel，deadline 一并
+	// 剥离（Go 语义：WithoutCancel 返回 no Deadline），上界不在 ctx 上。
 	unlockCtxErrAtCall  error
 	unlockCtxDeadlineOK bool
 	unlocked            chan struct{}
@@ -181,8 +183,11 @@ func TestWithLock_ReleasedWithUncancelableContext(t *testing.T) {
 	if fl.unlockCtxErrAtCall != nil {
 		t.Fatalf("释放用的 ctx 在调用点必须与 caller 取消状态解耦, got %v", fl.unlockCtxErrAtCall)
 	}
-	if !fl.unlockCtxDeadlineOK {
-		t.Fatal("释放 ctx 必须带 deadline（pkg#428：释放动作有上界）")
+	// pkg v0.68.0（redisx#296 弃子限时）：释放上界由 besteffort 墙钟承担，
+	// 释放 ctx 为 WithoutCancel——deadline 一并剥离（Go 语义：WithoutCancel
+	// 返回 no Deadline），断言从「必须带 deadline」翻转为「不得带 deadline」。
+	if fl.unlockCtxDeadlineOK {
+		t.Fatal("释放 ctx 不得带 deadline（上界在 besteffort 弃子，不在 ctx）")
 	}
 	// ctx 携带的取值保留（WithoutCancel 只剥离取消信号，不换 context 链；
 	// 历史 WithTimeout(Background, 3s) 口径会丢掉取值——行为差异点）。
@@ -204,7 +209,7 @@ func TestWithLock_ReleasedWithUncancelableContext_NoCallerCancel(t *testing.T) {
 	if fl.unlockCtxErrAtCall != nil {
 		t.Fatalf("未取消场景释放 ctx 调用点不应带错误, got %v", fl.unlockCtxErrAtCall)
 	}
-	if !fl.unlockCtxDeadlineOK {
-		t.Fatal("释放 ctx 必须带 deadline（pkg#428：释放动作有上界）")
+	if fl.unlockCtxDeadlineOK {
+		t.Fatal("释放 ctx 不得带 deadline（上界在 besteffort 弃子，不在 ctx）")
 	}
 }
