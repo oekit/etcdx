@@ -531,7 +531,17 @@ func (l *EtcdLocker) release(ctx context.Context, key string, h *heldLock) error
 	}
 	var unlockErr error
 	if h.mutex != nil {
-		uerr := h.mutex.Unlock(ctx)
+		// 释放上界纪律对齐 redisx（#257 同款；pkg v0.67.0 起 ReleaseTimeout
+		// 单源导出）：caller ctx 取消不吞释放动作（WithoutCancel 派生）+
+		// 3s 硬上界防 etcd 半开连接/慢盘下 Unlock 永久挂起。此前直调
+		// Unlock(ctx) 的消费方在 ctx 已取消时释放直接失败（靠账本保留 +
+		// 租约 TTL 兜底，不孤儿但语义面不同）——同接口换后端
+		// 「defer unlock(ctx) 是否安全」的答案从此一致（2026-12-01
+		// 数据族审计条目 6；etcdx#250 留级的可重启语义不受影响，本条
+		// 只收释放纪律）。
+		uctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), pkgdistlock.ReleaseTimeout)
+		defer cancel()
+		uerr := h.mutex.Unlock(uctx)
 		// ErrLockReleased = 上一次释放已经删过键（重试路径的正常形态）。
 		if uerr != nil && !errors.Is(uerr, concurrency.ErrLockReleased) {
 			unlockErr = pkgerrors.Wrapf(uerr, "etcdx distlock: unlock %s", key)
