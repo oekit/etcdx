@@ -2,6 +2,10 @@
 
 所有 notable 变更记录如下。格式参考 [Keep a Changelog](https://keepachangelog.com/)。
 
+## [v0.4.2] — 2026-12-01
+
+- fix(distlock): Unlock 释放纪律对齐 redisx——WithoutCancel+ReleaseTimeout 上界（2026-12-01 数据族审计条目 6，etcdx#256）——直调 Unlock(ctx) 此前无取消剥离、无 3s 上界，ctx 已取消时释放直接失败（靠账本保留+租约 TTL 兜底）；release() 内比照 redisx #257 套 WithoutCancel 派生 + pkg v0.67.0 单源导出的 distlock.ReleaseTimeout；可重启语义（etcdx#250 留级）不受影响。pkg 地板随迁 v0.67.0
+
 ## [v0.4.1] — 2026-11-30
 
 - refactor：`registry.Registrar.Close` 防重入收编组件自身 sync.Once（matrix-tools code_pattern_gate B1，2026-11-28 治理波存量燃尽，oekit#262 台账项；签名不变，零 breaking）。closed 终态闸语义不变：重复调用首次之外立即返回 nil（regs 本就整体清空、失败条目无 Close 级重试路径，行为等价）。同仓另三条 Close 存量（distlock EtcdLocker、registry ConfigStore/Subscriber）**留级不改**：三者均为「可重启/可重试 Close」语义（失败条目留账重试、Close 后重建订阅/监听经 retired 槽位交接），整段 sync.Once 会改变文档化行为，需单独设计。
