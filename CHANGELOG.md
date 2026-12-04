@@ -2,6 +2,10 @@
 
 所有 notable 变更记录如下。格式参考 [Keep a Changelog](https://keepachangelog.com/)。
 
+## [v0.4.3] — 2026-12-04
+
+- build: dependabot all-deps 组三项更新收编（#269）——go.etcd.io/etcd api/client/server v3.7.3 → v3.7.4（patch 版本，公开 API 无变化；distlock/registry 行为不变）。embedded etcd 测试的偶发端口撞车（bind: address already in use）为测试夹具形态问题，非本升级引入（重跑即绿，示例：CI run 47341856784 attempt 2 全绿）。
+
 ## [v0.4.2] — 2026-12-01
 
 - fix(distlock): Unlock 释放纪律对齐 redisx——WithoutCancel+ReleaseTimeout 上界（2026-12-01 数据族审计条目 6，etcdx#256）——直调 Unlock(ctx) 此前无取消剥离、无 3s 上界，ctx 已取消时释放直接失败（靠账本保留+租约 TTL 兜底）；release() 内比照 redisx #257 套 WithoutCancel 派生 + pkg v0.67.0 单源导出的 distlock.ReleaseTimeout；可重启语义（etcdx#250 留级）不受影响。pkg 地板随迁 v0.67.0
