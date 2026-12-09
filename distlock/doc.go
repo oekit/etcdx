@@ -41,4 +41,6 @@
 //	owner, err := locker.TryLock(ctx, "job:cleanup", 30*time.Second)
 //	if errors.Is(err, distlock.ErrLockNotAcquired) { return } // 别人在跑
 //	defer locker.Unlock(ctx, "job:cleanup", owner)
+//
+// 生命周期: Experimental
 package distlock

@@ -1,5 +1,7 @@
 // Package testutil 提供进程内嵌 etcd 服务端（embed），供各包单元测试使用，
 // 不进入公共 API（internal）。
+//
+// 生命周期: Experimental
 package testutil
 
 import (

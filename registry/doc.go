@@ -41,4 +41,6 @@
 //	insts, _ := disc.Discover(ctx, "user")
 //
 // 与 SPI 同名包 co-import 时请为本包起别名（如 etcdreg）。
+//
+// 生命周期: Experimental
 package registry
