@@ -1,0 +1,64 @@
+# etcdx API 生命周期清单
+#
+# 口径单源见 oekit/matrix-tools/docs/api-lifecycle-guide.md
+# （三档分级、breaking 定义、since 复算公式、嵌套模块边界与 symbols remove 纪律）。
+#
+# 双面设计（与 redisx / middleware / pkg 等仓的 api-lifecycle.yaml 同源、独立成册）：
+# 本文件既是「声明面」（每个生产包的稳定性分级 + 定级理由，供消费方与 AI 对齐），
+# 也是「可执行面」（由 matrix-tools 的门禁脚本逐条校验，违反即红）。
+#
+#   1. 清单里登记的每个包，其**包注释标记**必须与本清单的 level 一致——
+#      「文档里写了但代码里没改」的漂移在门禁处变红；
+#   2. 清单必须覆盖**全部生产包**（新增包不登记 = 门禁报「未登记」）；
+#   3. Deprecated 条目必须给 replacement（完整符号路径）且该符号必须真实存在。
+#
+# 为什么清单住本仓、门禁住 matrix-tools：判定逻辑放治理仓，本仓只留声明面
+# （清单 + 包注释标记 + docs/api-compat.md），消费方依赖图不受影响。
+#
+# since 口径（口径书第二节单一公式）：since = 当前级别承诺的起点 =
+# 该包最后一次已公告 breaking 之后的下一个已发布版本；若该包自落地以来从未
+# 有过 breaking，则取该包首次落地的已发布版本。本仓无嵌套模块（仅根 go.mod），
+# 版本线为顶层 vX.Y.Z。定级两把尺：实测下游生产消费方计数 + 历史 breaking
+# 与判据成熟度，两个事实均写入 reason（消费方为零的包默认 Experimental）。
+#
+# 「实测消费方」口径（可复算）：oekit 工作区（/Users/zhangyi/XiaomiMiMoProjects/oekit）
+# 除 etcdx 自身外的全部 git 仓，逐仓扫 HEAD 源码里 "github.com/oekit/etcdx"
+# 及其子包的 Go import；伞仓 oekit 的 matrix.go 只有 BOM 元数据字符串，
+# 不是 import，不计入。计数单位是「消费方仓数」+「import 文件数」。跨 org
+# 消费方按治理台账口径为零（matrix-tools/scripts/cross_org_consumers.json
+# 登记的候选仓零命中）。
+
+version: 1
+
+packages:
+  # ── 全部 Experimental（6 个）：本仓生产消费方为零，按口径书默认 Experimental ──
+  - pkg: .
+    level: Experimental
+    since: v0.1.0
+    reason: etcd 客户端封装根包（NewClient/NewClientFromConfig 构造即 Health、Health 任一端点可用即健康、Close(ctx) sync.Once 幂等，包名 etcdx）。按本清单口径实测消费方 0 个仓 0 个 import 文件（org 内 go.mod require 仅伞仓 oekit 的 BOM 一行 v0.4.3，无 import 伴随；matrix.go 元数据字符串不计 import；跨 org 候选仓按治理台账口径零命中）——零生产下游按口径书默认 Experimental，升级风险自负。破坏史：全仓已公告 breaking（v0.2.0 构造器 fail-fast、v0.3.0 distlock 契约单源、v0.4.0 registry Option 改名）均落在 registry/distlock 子包，根包自 v0.1.0 落地以来无已公告 breaking（v0.2.6 NewClient 浅拷贝 Config 不再原地改写、v0.3.4 NewClientFromConfig 探活失败 errors.Join 聚合上抛均为向已声明契约收敛的修复）⇒ since 取首次落地发布版 v0.1.0。首个真实消费方接手后再评估转 Stable。
+  - pkg: distlock
+    level: Experimental
+    since: v0.3.1
+    reason: etcd 分布式锁（EtcdLocker：每锁独占 Session(Lease+自动续约)、concurrency.Mutex revision 公平排队、ownerID 校验防误释放、可选传输层不可达降级放行；实现 pkg/distlock.Locker 后端中立契约，与 redisx/distlock 同类型可互换）。实测消费方 0 个仓 0 个 import 文件（口径同根包）——零生产下游默认 Experimental。破坏史：v0.2.0 BREAKING NewEtcdLocker 改 (T, error) 构造期 fail-fast、v0.3.0 BREAKING distlock 契约单源（Locker 改 pkg 类型别名、哨兵文案统一 "lock not held by this owner"、删 sentinel.Is/IsOneOf、WithLock 薄委托 pkg 单源）为最后已公告 breaking；v0.3.1 起 additive/收敛（v0.3.7 Unlock 账本纪律、v0.4.2 释放 WithoutCancel+ReleaseTimeout 上界对齐 redisx 均为收敛修复）。故 since 记最后 breaking v0.3.0 的下一发布版 v0.3.1。
+  - pkg: registry
+    level: Experimental
+    since: v0.4.1
+    reason: github.com/oekit/registry SPI 的 etcd 实现（Registrar Lease KeepAlive 注册/丢约指数退避自动重注册、Discoverer prefix 拉取、Subscriber Watch 推送、ConfigStore KV Watch；上层依赖 SPI 接口而非本包，可与 registry/nacos 互换）。实测消费方 0 个仓 0 个 import 文件（口径同根包）——零生产下游默认 Experimental。破坏史：v0.2.0 BREAKING 四个构造器（NewRegistrar/NewDiscoverer/NewSubscriber/NewConfigStore）改 (T, error) 构造期 fail-fast、v0.4.0 BREAKING 裸 Option 改名 RegistryOption/RegistryOptionFunc（#240，工作区零外部导入者）为最后已公告 breaking；v0.4.1 Registrar.Close 防重入收编 sync.Once（签名不变零 breaking）。故 since 记最后 breaking v0.4.0 的下一发布版 v0.4.1。
+  - pkg: internal/keyseg
+    level: Experimental
+    since: v0.3.2
+    reason: internal 键路径段层级边界校验单源（registry / distlock 两包共用的段内禁 "/" 规则，registry#110 立约、distlock#138 补齐，两包只引用本包不各自复制规则）。internal/ 包：Go 编译期即禁止模块外 import，实测外部消费方恒为 0，按口径书「internal/ 内部件默认 Experimental」定级。v0.3.2 首次随版发布，since 记 v0.3.2。
+  - pkg: internal/probe
+    level: Experimental
+    since: v0.3.5
+    reason: internal etcd 网络交互探活有界窗口数值单源（3s 窗口，distlock#111 立值、registry#196 接入，两包只引用本包不各自复制 3s 字面量）。internal/ 包：外部不可 import、消费方恒为 0，按口径书定级 Experimental。v0.3.5 首次随版发布，since 记 v0.3.5。
+  - pkg: internal/testutil
+    level: Experimental
+    since: v0.1.0
+    reason: internal 进程内嵌 etcd 服务端测试夹具（embed，仅供各包单元测试使用）。internal/ 包：外部不可 import、消费方恒为 0（本仓生产代码亦零引用，仅 _test.go 消费），按口径书定级 Experimental。v0.1.0 首次随版发布，since 记 v0.1.0。
+
+# 本波无 Deprecated 包，也无已标 // Deprecated: 的导出符号——symbols 段留空。
+# symbol 级退役登记口径（与 packages 段分工）：源码有 // Deprecated: 标记就必须
+# 在此注册 since/remove/reason/replacement 四件套；remove 为承诺删除的最晚版本，
+# 最新顶层 tag ≥ remove 而符号仍在 ⇒ 门禁判红。
+symbols:
