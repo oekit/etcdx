@@ -28,4 +28,6 @@
 //	err = distlock.WithLock(ctx, locker, "deploy:myapp", 30*time.Second, 10*time.Second, func() error {
 //	    return doDeploy()
 //	})
+//
+// 生命周期: Experimental
 package etcdx

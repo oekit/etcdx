@@ -17,6 +17,8 @@
 //
 // 两包入口 fail-fast（注册/发现/订阅/加锁），把键层级边界变成不变量；
 // 键布局本身不变，既有干净键完全兼容。
+//
+// 生命周期: Experimental
 package keyseg
 
 import (

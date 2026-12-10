@@ -9,6 +9,8 @@
 //
 // 根包 Client.Health 的 healthEndpointWindow（#125）是独立语义的 var
 // （per-endpoint 探测预算，var 形态供测试收窄窗口），不并入本单源。
+//
+// 生命周期: Experimental
 package probe
 
 import "time"
