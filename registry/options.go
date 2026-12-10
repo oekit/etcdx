@@ -11,7 +11,8 @@ const (
 	defaultTTL    = 30 * time.Second
 )
 
-// RegistryOption 是本包各组件的共享配置（裸 Option 命名违反硬规则「Option 命名 XxxOption」，下一 minor 对齐同仓 distlock 的 EtcdLockerOption 风格）。
+// RegistryOption 是本包各组件的共享配置（etcdx#241 已由裸 Option 改名
+// RegistryOption/RegistryOptionFunc——历史注记：改名波前的旧注释见 git log）。
 type RegistryOption struct {
 	// Prefix 是全部键的根前缀（默认 "/oekit/registry"），自动去尾部 "/"。
 	Prefix string
