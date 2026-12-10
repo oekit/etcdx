@@ -2,6 +2,10 @@
 
 所有 notable 变更记录如下。格式参考 [Keep a Changelog](https://keepachangelog.com/)。
 
+## [v0.4.4] — 2026-12-10
+
+- feat(api-lifecycle): 接入 API 生命周期清单与门禁（--check-compat-doc）（#289）; ci(security): 启用 CodeQL 定时扫描（oekit/oekit#388）（#286）; build: 矩阵依赖地板对齐（#285）
+
 ## [v0.4.3] — 2026-12-04
 
 - build: dependabot all-deps 组三项更新收编（#269）——go.etcd.io/etcd api/client/server v3.7.3 → v3.7.4（patch 版本，公开 API 无变化；distlock/registry 行为不变）。embedded etcd 测试的偶发端口撞车（bind: address already in use）为测试夹具形态问题，非本升级引入（重跑即绿，示例：CI run 47341856784 attempt 2 全绿）。
