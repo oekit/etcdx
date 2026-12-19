@@ -5,9 +5,11 @@
 package testutil
 
 import (
+	"errors"
 	"fmt"
 	"net"
 	"net/url"
+	"syscall"
 	"testing"
 	"time"
 
@@ -69,8 +71,42 @@ func (s *Server) ClientURL() string { return s.clientURL }
 
 // start 以当前数据目录与端口启动服务端并等待就绪；首启 ClusterState 用
 // New（空目录建集群），重启用 Existing（从数据目录恢复既有集群）。
+//
+// freeAddr 释放监听器后到 embed 真正 bind 之间存在竞态窗口（并行测试或
+// 子系统复用同一端口 ⇒ bind: address already in use）。首启遇该错误时重新
+// 申请一对端口重试；重启必须保持同一端口（客户端连着旧 endpoint）⇒ 原地
+// 重试同一对端口。其余错误或重试耗尽仍 fail-loud。
 func (s *Server) start(restart bool) {
 	s.t.Helper()
+	const maxAttempts = 8
+	var lastErr error
+	for attempt := 0; attempt < maxAttempts; attempt++ {
+		if attempt > 0 && !restart {
+			s.clientURL = freeAddr(s.t)
+			s.peerURL = freeAddr(s.t)
+		}
+		srv, err := s.tryStart(restart)
+		if err == nil {
+			select {
+			case <-srv.Server.ReadyNotify():
+			case <-time.After(15 * time.Second):
+				srv.Close()
+				s.t.Fatal("embedded etcd not ready in 15s")
+			}
+			s.srv = srv
+			return
+		}
+		lastErr = err
+		if !errors.Is(err, syscall.EADDRINUSE) {
+			break
+		}
+		time.Sleep(time.Duration(attempt+1) * 20 * time.Millisecond)
+	}
+	s.t.Fatalf("start embedded etcd (client=%s peer=%s): %v", s.clientURL, s.peerURL, lastErr)
+}
+
+// tryStart 以当前数据目录与端口尝试拉起一个内嵌 etcd 实例（不等待就绪）。
+func (s *Server) tryStart(restart bool) (*embed.Etcd, error) {
 	cfg := embed.NewConfig()
 	cfg.Name = "etcdx-test"
 	cfg.Dir = s.dir
@@ -89,18 +125,7 @@ func (s *Server) start(restart bool) {
 	cfg.LogLevel = "error"
 	cfg.LogOutputs = []string{"stderr"}
 	cfg.EnableGRPCGateway = false
-
-	srv, err := embed.StartEtcd(cfg)
-	if err != nil {
-		s.t.Fatalf("start embedded etcd: %v", err)
-	}
-	select {
-	case <-srv.Server.ReadyNotify():
-	case <-time.After(15 * time.Second):
-		srv.Close()
-		s.t.Fatal("embedded etcd not ready in 15s")
-	}
-	s.srv = srv
+	return embed.StartEtcd(cfg)
 }
 
 // stop 关停服务端与客户端（t.Cleanup 调用）。
@@ -128,8 +153,8 @@ func (s *Server) Restart(downtime time.Duration) {
 }
 
 // freeAddr 申请一个内核随机空闲端口的 127.0.0.1 地址。
-// 端口在 close 与 etcd bind 之间存在竞态窗口，实践中概率极低；
-// 若真撞上 StartEtcd 会直接报错（fail-loud），重跑即可。
+// 端口在 close 与 etcd bind 之间存在竞态窗口：调用方（start）在撞上
+// EADDRINUSE 时会重新申请端口重试，而非依赖人工重跑。
 func freeAddr(t *testing.T) string {
 	t.Helper()
 	l, err := net.Listen("tcp", "127.0.0.1:0")
