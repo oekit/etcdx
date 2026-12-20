@@ -2,6 +2,12 @@
 
 所有 notable 变更记录如下。格式参考 [Keep a Changelog](https://keepachangelog.com/)。
 
+## [v0.5.0] — 2026-12-20
+
+- feat: 新增 HealthDetail 逐端点健康明细——多端点配置可点名坏端点；etcd 无哨兵/主从语义裁决入档（#317）
+
+关联问题单：etcdx#317。
+
 ## [v0.4.4] — 2026-12-10
 
 - feat(api-lifecycle): 接入 API 生命周期清单与门禁（--check-compat-doc）（#289）; ci(security): 启用 CodeQL 定时扫描（oekit/oekit#388）（#286）; build: 矩阵依赖地板对齐（#285）
