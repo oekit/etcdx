@@ -5,6 +5,20 @@
 > 🌐 项目主页：**https://oekit.github.io/** · 名称由来：**O**pen **E**asy **Kit**（开源 · 易用 · 工具集合）
 > 🤖 AI Agent：本仓规范与硬规则见 [AGENTS.md](AGENTS.md)；机器可读索引见 [llms.txt](https://oekit.github.io/llms.txt)（接口签名以源码为准）。
 
+## 部署形态：单节点与集群（无哨兵语义）
+
+etcd 与 Redis 的拓扑语义不同：**raft 共识内建于集群**（3/5 节点互为冗余，
+无从库、无哨兵概念），clientv3 多端点即内建故障切换。因此本仓不设 mode
+字段——`Endpoints` 数量即部署形态：
+
+- 单节点：`endpoints: ["127.0.0.1:2379"]`
+- 集群：`endpoints: ["e1:2379", "e2:2379", "e3:2379"]`（任一端点可达即
+  健康；端点间自动切换是 clientv3 内建能力）
+
+构造后 `Health` 任一端点可达即绿；多端点配置里**坏端点点名**用
+`HealthDetail`（逐端点 `EndpointHealth` 明细，etcdx#317）——运维启动期
+自检/巡检用它发现写错的端点地址。
+
 ## 安装
 
 ```bash
