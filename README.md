@@ -22,7 +22,7 @@ etcd 与 Redis 的拓扑语义不同：**raft 共识内建于集群**（3/5 节�
 ## 安装
 
 ```bash
-go get github.com/oekit/etcdx@v0.4.4
+go get github.com/oekit/etcdx@v0.5.0
 ```
 
 ## 这个仓库做什么
