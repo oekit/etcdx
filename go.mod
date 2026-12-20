@@ -5,7 +5,7 @@ go 1.26.0
 require (
 	github.com/oekit/concurrency v0.51.0
 	github.com/oekit/logx v0.15.1
-	github.com/oekit/pkg v0.84.0
+	github.com/oekit/pkg v0.85.0
 	github.com/oekit/registry v0.11.5
 	go.etcd.io/etcd/api/v3 v3.7.5
 	go.etcd.io/etcd/client/v3 v3.7.5
