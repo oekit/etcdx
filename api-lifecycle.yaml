@@ -38,8 +38,8 @@ packages:
     reason: etcd 客户端封装根包（NewClient/NewClientFromConfig 构造即 Health、Health 任一端点可用即健康、Close(ctx) sync.Once 幂等，包名 etcdx）。按本清单口径实测消费方 0 个仓 0 个 import 文件（org 内 go.mod require 仅伞仓 oekit 的 BOM 一行 v0.4.3，无 import 伴随；matrix.go 元数据字符串不计 import；跨 org 候选仓按治理台账口径零命中）——零生产下游按口径书默认 Experimental，升级风险自负。破坏史：全仓已公告 breaking（v0.2.0 构造器 fail-fast、v0.3.0 distlock 契约单源、v0.4.0 registry Option 改名）均落在 registry/distlock 子包，根包自 v0.1.0 落地以来无已公告 breaking（v0.2.6 NewClient 浅拷贝 Config 不再原地改写、v0.3.4 NewClientFromConfig 探活失败 errors.Join 聚合上抛均为向已声明契约收敛的修复）⇒ since 取首次落地发布版 v0.1.0。首个真实消费方接手后再评估转 Stable。
   - pkg: distlock
     level: Experimental
-    since: v0.3.1
-    reason: etcd 分布式锁（EtcdLocker：每锁独占 Session(Lease+自动续约)、concurrency.Mutex revision 公平排队、ownerID 校验防误释放、可选传输层不可达降级放行；实现 pkg/distlock.Locker 后端中立契约，与 redisx/distlock 同类型可互换）。实测消费方 0 个仓 0 个 import 文件（口径同根包）——零生产下游默认 Experimental。破坏史：v0.2.0 BREAKING NewEtcdLocker 改 (T, error) 构造期 fail-fast、v0.3.0 BREAKING distlock 契约单源（Locker 改 pkg 类型别名、哨兵文案统一 "lock not held by this owner"、删 sentinel.Is/IsOneOf、WithLock 薄委托 pkg 单源）为最后已公告 breaking；v0.3.1 起 additive/收敛（v0.3.7 Unlock 账本纪律、v0.4.2 释放 WithoutCancel+ReleaseTimeout 上界对齐 redisx 均为收敛修复）。故 since 记最后 breaking v0.3.0 的下一发布版 v0.3.1。
+    since: v0.6.0
+    reason: etcd 分布式锁（EtcdLocker：每锁独占 Session(Lease+自动续约)、concurrency.Mutex revision 公平排队、ownerID 校验防误释放、可选传输层不可达降级放行；实现 pkg/distlock.Locker 后端中立契约，与 redisx/distlock 同类型可互换）。实测消费方 0 个仓 0 个 import 文件（口径同根包）——零生产下游默认 Experimental。破坏史：v0.2.0 BREAKING NewEtcdLocker 改 (T, error) 构造期 fail-fast、v0.3.0 BREAKING distlock 契约单源（Locker 改 pkg 类型别名、哨兵文案统一 "lock not held by this owner"、删 sentinel.Is/IsOneOf、WithLock 薄委托 pkg 单源）；v0.3.1 起 additive/收敛（v0.3.7 Unlock 账本纪律、v0.4.2 释放 WithoutCancel+ReleaseTimeout 上界对齐 redisx 均为收敛修复）；v0.6.0 BREAKING：删除导出兼容别名 ErrNotOwner，Unlock 非持有者直接返回 canonical pkgdistlock.ErrLockNotHeld（同值，errors.Is 可判）。故 since 随本轮 breaking 推进至 v0.6.0。
   - pkg: registry
     level: Experimental
     since: v0.4.1

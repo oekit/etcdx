@@ -61,8 +61,8 @@ func TestUnlockAfterLeaseLossReturnsContractSentinel(t *testing.T) {
 	}
 	t.Cleanup(func() { _ = l2.Close(context.Background()) })
 
-	// 陈旧持有者 Unlock：必须返回契约哨兵 ErrLockNotHeld（ErrNotOwner 与
-	// 其同值），且不得漏出 etcd 原始错误文案
+	// 陈旧持有者 Unlock：必须返回契约哨兵 ErrLockNotHeld，且不得漏出
+	// etcd 原始错误文案
 	err = l1.Unlock(ctx, "job", owner)
 	if !errors.Is(err, ErrLockNotHeld) {
 		t.Fatalf("stale Unlock err = %v; want ErrLockNotHeld（契约哨兵，#137）", err)

@@ -36,11 +36,11 @@ func TestTryLockAndUnlock(t *testing.T) {
 	if _, err := l2.TryLock(ctx, "job", 5*time.Second); !errors.Is(err, ErrLockNotAcquired) {
 		t.Fatalf("second TryLock err = %v; want ErrLockNotAcquired", err)
 	}
-	if err := l1.Unlock(ctx, "job", "wrong-owner"); !errors.Is(err, ErrNotOwner) {
-		t.Fatalf("Unlock wrong owner err = %v; want ErrNotOwner", err)
+	if err := l1.Unlock(ctx, "job", "wrong-owner"); !errors.Is(err, ErrLockNotHeld) {
+		t.Fatalf("Unlock wrong owner err = %v; want ErrLockNotHeld", err)
 	}
-	if err := l2.Unlock(ctx, "job", owner); !errors.Is(err, ErrNotOwner) {
-		t.Fatalf("Unlock from non-holder err = %v; want ErrNotOwner", err)
+	if err := l2.Unlock(ctx, "job", owner); !errors.Is(err, ErrLockNotHeld) {
+		t.Fatalf("Unlock from non-holder err = %v; want ErrLockNotHeld", err)
 	}
 	if err := l1.Unlock(ctx, "job", owner); err != nil {
 		t.Fatalf("Unlock: %v", err)

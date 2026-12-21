@@ -20,7 +20,7 @@ func newBookkeepingLocker() *EtcdLocker {
 }
 
 // TestUnlock_CommunicationFailureKeepsHeldRecord：release 返回通信错误时
-// held 记录不得删除（旧行为先删后释放 ⇒ 重试变成 ErrNotOwner 终态）；
+// held 记录不得删除（旧行为先删后释放 ⇒ 重试变成 ErrLockNotHeld 终态）；
 // 复位后可重试并成功清理。
 func TestUnlock_CommunicationFailureKeepsHeldRecord(t *testing.T) {
 	l := newBookkeepingLocker()
@@ -39,7 +39,7 @@ func TestUnlock_CommunicationFailureKeepsHeldRecord(t *testing.T) {
 		t.Fatalf("Unlock err = %v; want 通信错误原样可判", err)
 	}
 	if got := l.held["job"]["owner-1"]; got != h {
-		t.Fatalf("通信失败后 held 记录被删（重试将变 ErrNotOwner 终态）: %v", got)
+		t.Fatalf("通信失败后 held 记录被删（重试将变 ErrLockNotHeld 终态）: %v", got)
 	}
 	if h.releasing {
 		t.Fatal("失败后 releasing 必须复位，允许重试")
@@ -128,8 +128,8 @@ func TestUnlock_ConcurrentDuplicateRejected(t *testing.T) {
 
 	go func() { _ = l.Unlock(context.Background(), "job", "owner-1") }()
 	<-entered
-	if err := l.Unlock(context.Background(), "job", "owner-1"); !errors.Is(err, ErrNotOwner) {
-		t.Fatalf("并发重复 Unlock err = %v; want ErrNotOwner", err)
+	if err := l.Unlock(context.Background(), "job", "owner-1"); !errors.Is(err, ErrLockNotHeld) {
+		t.Fatalf("并发重复 Unlock err = %v; want ErrLockNotHeld", err)
 	}
 	close(unblock)
 
