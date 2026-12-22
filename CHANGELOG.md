@@ -2,6 +2,10 @@
 
 所有 notable 变更记录如下。格式参考 [Keep a Changelog](https://keepachangelog.com/)。
 
+## [v0.7.1] — 2026-12-23
+
+- fix(registry): 订阅事件取数失败重建 watch/resnap 补投递；Registrar.Close 失败保留注册可重试（WithoutCancel 有界清理）
+
 ## [v0.7.0] — 2026-12-22
 
 - BREAKING(distlock): NewEtcdLocker 对显式 WithPrefix("") / 纯斜杠前缀构造期 fail-fast（不再静默回落 /oekit/distlock 默认前缀）
