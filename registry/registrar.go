@@ -34,9 +34,10 @@ type Registrar struct {
 	// 只做 r.mu 下的原子摘除，不受本锁约束、也不会被慢 I/O 卡住。
 	registerMu sync.Mutex
 
-	mu     sync.Mutex
-	regs   map[string]*registration // 实例键 → 监护状态
-	closed bool
+	mu        sync.Mutex
+	regs      map[string]*registration // 实例键 → 监护状态
+	closed    bool
+	closeOnce sync.Once // 置 closed 标记的一次性守卫（条目清理仍可重试）
 }
 
 type registration struct {
@@ -190,8 +191,12 @@ func (r *Registrar) Deregister(ctx context.Context, inst regcore.Instance) error
 // context.WithoutCancel 剥离取消信号（保留 values）并套 probe.Window 上界，
 // 保证撤销租约仍被尽力执行且单条清理不会无限挂起。
 func (r *Registrar) Close(ctx context.Context) error {
+	r.closeOnce.Do(func() {
+		r.mu.Lock()
+		r.closed = true
+		r.mu.Unlock()
+	})
 	r.mu.Lock()
-	r.closed = true
 	snapshot := make(map[string]*registration, len(r.regs))
 	for key, reg := range r.regs {
 		snapshot[key] = reg
