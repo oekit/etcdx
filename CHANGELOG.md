@@ -2,6 +2,10 @@
 
 所有 notable 变更记录如下。格式参考 [Keep a Changelog](https://keepachangelog.com/)。
 
+## [v0.6.0] — 2026-12-22
+
+- BREAKING(distlock): 删除 ErrNotOwner 历史别名——Unlock 等非持有者/终态路径直接返回规范哨兵 pkgdistlock.ErrLockNotHeld（errors.Is 判定不变）
+
 ## [v0.5.0] — 2026-12-20
 
 - feat: 新增 HealthDetail 逐端点健康明细——多端点配置可点名坏端点；etcd 无哨兵/主从语义裁决入档（#317）
