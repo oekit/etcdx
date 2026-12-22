@@ -20,8 +20,10 @@ import (
 // 差异点由参数注入：
 //   - startWatch：构造 watch 通道（订阅=服务前缀、配置=单键，各自选项）；
 //   - onEvent：一个 WatchResponse 到达时的投递形态（订阅=按事件批全量
-//     重拉实例、配置=逐事件回调新值/删除空串）；onEvent 返回后若 h.ctx
-//     已取消则整体退出（取数/回调窗口内被退订不再重建）；
+//     重拉实例、配置=逐事件回调新值/删除空串）；返回 error 表示本次事件
+//     处理失败（如订阅取数 Get 失败）——循环记录 Warn 后按退避重建 watch
+//     并重取快照（避免最后一次变更未投递且后续 watch 无从补回）；onEvent
+//     返回后若 h.ctx 已取消则整体退出（取数/回调窗口内被退订不再重建）；
 //   - resnap：重建退避后的快照重取——返回新 revision 与「重建成功补投递」
 //     闭包（订阅=全量快照回调、配置=当前值/删除空串回调）；失败返回
 //     err，循环按 attempts++ 继续退避重试。
@@ -32,12 +34,15 @@ func runWatchLoop(
 	target string,
 	rev int64,
 	startWatch func(ctx context.Context, rev int64) clientv3.WatchChan,
-	onEvent func(wresp clientv3.WatchResponse),
+	onEvent func(wresp clientv3.WatchResponse) error,
 	resnap func(ctx context.Context) (nextRev int64, deliver func(), err error),
 ) {
 	attempts := 0
 	for h.ctx.Err() == nil {
-		wch := startWatch(h.ctx, rev)
+		// 单轮 watch 用 h.ctx 的子 ctx：事件处理失败要重建时先 cancel 旧
+		// watch（避免旧流继续在后台收事件/泄漏），再进入退避 + resnap。
+		wctx, wcancel := context.WithCancel(h.ctx)
+		wch := startWatch(wctx, rev)
 		canceled := false
 		for wresp := range wch {
 			if wresp.Canceled {
@@ -49,13 +54,28 @@ func runWatchLoop(
 				break
 			}
 			if h.superseded.Load() {
+				wcancel()
 				return // 已被新订阅/退订取代：过期投递一律丢弃（#84）
 			}
-			onEvent(wresp)
+			if err := onEvent(wresp); err != nil {
+				if h.ctx.Err() != nil {
+					wcancel()
+					return // 取数/事件处理窗口内被退订：正常退出，不重建
+				}
+				// 事件处理失败（如订阅按事件批重拉实例的 Get 失败）不能只
+				// Warn 丢弃：该次变更的视图永久缺失且后续 watch 不会补回。
+				// 按退避重建 watch + resnap 重取快照，成功即补投递最新视图。
+				log.Warn("event handling failed, rebuilding with exponential backoff",
+					"target", target, logx.ErrKey, err)
+				canceled = true
+				break
+			}
 			if h.ctx.Err() != nil {
+				wcancel()
 				return // 事件处理窗口内被退订/取代：正常退出，不重建
 			}
 		}
+		wcancel()
 		if h.ctx.Err() != nil {
 			return // Unsubscribe/StopListenConfig：正常退出，不重建
 		}

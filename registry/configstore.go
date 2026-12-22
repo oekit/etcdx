@@ -137,7 +137,7 @@ func (c *ConfigStore) ListenConfig(ctx context.Context, dataID, group string, on
 			func(ctx context.Context, rev int64) clientv3.WatchChan {
 				return c.cli.Watch(ctx, key, clientv3.WithRev(rev))
 			},
-			func(wresp clientv3.WatchResponse) {
+			func(wresp clientv3.WatchResponse) error {
 				for _, ev := range wresp.Events {
 					if ev.Type == clientv3.EventTypeDelete {
 						safeNotify(dataID, func() { onChange("") }) // onChange panic 不终结循环（#87）
@@ -145,6 +145,7 @@ func (c *ConfigStore) ListenConfig(ctx context.Context, dataID, group string, on
 						safeNotify(dataID, func() { onChange(string(ev.Kv.Value)) }) // #87
 					}
 				}
+				return nil
 			},
 			func(ctx context.Context) (int64, func(), error) {
 				// 单次完整 Get 同时取 revision 与当前值（#147）：此前 KeysOnly
