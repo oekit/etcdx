@@ -3,10 +3,10 @@ module github.com/oekit/etcdx
 go 1.26.0
 
 require (
-	github.com/oekit/concurrency v0.54.0
-	github.com/oekit/logx v0.18.0
-	github.com/oekit/pkg v0.87.0
-	github.com/oekit/registry v0.12.0
+	github.com/oekit/concurrency v0.55.0
+	github.com/oekit/logx v0.19.0
+	github.com/oekit/pkg v0.88.0
+	github.com/oekit/registry v0.12.1
 	go.etcd.io/etcd/api/v3 v3.7.5
 	go.etcd.io/etcd/client/v3 v3.7.5
 	go.etcd.io/etcd/server/v3 v3.7.5
@@ -32,7 +32,7 @@ require (
 	github.com/grpc-ecosystem/grpc-gateway/v2 v2.35.0 // indirect
 	github.com/jonboulle/clockwork v0.5.0 // indirect
 	github.com/munnerz/goautoneg v0.0.0-20191010083416-a7dc8b61c822 // indirect
-	github.com/oekit/core v0.24.0 // indirect
+	github.com/oekit/core v0.25.0 // indirect
 	github.com/pandatix/go-abnf v0.5.5 // indirect
 	github.com/prometheus/client_golang v1.25.0 // indirect
 	github.com/prometheus/client_model v0.6.3 // indirect
