@@ -135,6 +135,10 @@ type EtcdLockerOption struct {
 type EtcdLockerOptionFunc func(*EtcdLockerOption)
 
 // WithPrefix 设置锁键命名空间：键形如 "/<prefix>/<key>"（默认 "/oekit/distlock"）。
+//
+// 显式传入空串或只含 "/" 的 prefix 是非法配置：NewEtcdLocker 构造期
+// fail-fast 返回 error（不再静默回退默认前缀——配置缺口必须可见）。
+// 需要默认命名空间时省略本选项（或传 nil option）。
 func WithPrefix(prefix string) EtcdLockerOptionFunc {
 	return func(o *EtcdLockerOption) { o.Prefix = prefix }
 }
@@ -180,7 +184,8 @@ func WithMaxHold(d time.Duration) EtcdLockerOptionFunc {
 // NewEtcdLocker 创建 etcd 分布式锁。
 //
 // client 为 nil 时返回 ErrNilClient（构造期 fail-fast，避免首次加锁时在
-// cli.Get 上空指针崩溃）。
+// cli.Get 上空指针崩溃）。显式 WithPrefix("") / 只含 "/" 的 prefix 同样
+// 构造期 fail-fast 返回错误（不再静默回退默认前缀；默认前缀请省略该选项）。
 func NewEtcdLocker(cli *clientv3.Client, opts ...EtcdLockerOptionFunc) (*EtcdLocker, error) {
 	if cli == nil {
 		return nil, ErrNilClient
@@ -193,7 +198,7 @@ func NewEtcdLocker(cli *clientv3.Client, opts ...EtcdLockerOptionFunc) (*EtcdLoc
 	}
 	prefix := "/" + strings.Trim(o.Prefix, "/")
 	if prefix == "/" {
-		prefix = defaultPrefix
+		return nil, pkgerrors.New("etcdx distlock: prefix is empty (set WithPrefix to a non-empty namespace, or omit WithPrefix to use the default \"/oekit/distlock\")")
 	}
 	return &EtcdLocker{
 		cli:                 cli,
