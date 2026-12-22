@@ -2,6 +2,10 @@
 
 所有 notable 变更记录如下。格式参考 [Keep a Changelog](https://keepachangelog.com/)。
 
+## [v0.7.2] — 2026-12-23
+
+- fix(registry): Registrar.Close 用 sync.Once 一次性置 closed 标记，保留失败条目可重试（code_pattern R1 收口）
+
 ## [v0.7.1] — 2026-12-23
 
 - fix(registry): 订阅事件取数失败重建 watch/resnap 补投递；Registrar.Close 失败保留注册可重试（WithoutCancel 有界清理）
