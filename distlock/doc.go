@@ -23,6 +23,8 @@
 //     跨进程安全性由 etcd 租约与 Mutex 自身保证
 //   - 可选「etcd 传输层不可达」时降级放行（单实例部署场景，默认关闭；
 //     权限/参数等业务层错误不降级，见 WithGracefulDegradation）
+//   - 构造期 fail-fast：nil client 返回 ErrNilClient；显式 WithPrefix 传入
+//     空串/只含 "/" 返回 error（不再静默回退默认前缀，默认前缀请省略选项）
 //
 // # 快速接入
 //
