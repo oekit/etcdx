@@ -37,10 +37,6 @@ type Registrar struct {
 	mu     sync.Mutex
 	regs   map[string]*registration // 实例键 → 监护状态
 	closed bool
-	// closeOnce 守护 Close 防重入（仓规「Close + sync.Once」，2026-11-28
-	// 治理波 B1 契约燃尽）：closed 终态闸语义不变——重复调用首次之外立即
-	// 返回 nil（regs 本就整体清空、失败条目无 Close 级重试路径，行为等价）。
-	closeOnce sync.Once
 }
 
 type registration struct {
@@ -151,6 +147,9 @@ func (r *Registrar) Register(ctx context.Context, inst regcore.Instance) error {
 
 // Deregister 注销实例：停止监护 → Revoke 租约（键随租约原子删除）。
 // 未注册或已注销的实例为 no-op。
+//
+// 失败可重试：仅在 stop（Revoke）成功后从账本移除；Revoke 失败时条目保留
+// （Deregister/Close 再次调用均可重试），不会像旧实现那样删表后丢失租约。
 func (r *Registrar) Deregister(ctx context.Context, inst regcore.Instance) error {
 	if err := validateInstance(inst); err != nil {
 		return err
@@ -162,39 +161,66 @@ func (r *Registrar) Deregister(ctx context.Context, inst regcore.Instance) error
 	key := instanceKey(r.opt.Prefix, group, inst.Service, inst.Addr())
 	r.mu.Lock()
 	reg := r.regs[key]
-	delete(r.regs, key)
 	r.mu.Unlock()
 	if reg == nil {
 		return nil
 	}
 	if err := r.stop(ctx, reg); err != nil {
+		// 失败条目保留在 regs：后续 Deregister/Close 可重试撤销租约。
 		return err
 	}
+	r.mu.Lock()
+	if r.regs[key] == reg {
+		delete(r.regs, key)
+	}
+	r.mu.Unlock()
 	log.Info("instance deregistered", "key", key)
 	return nil
 }
 
 // Close 注销全部实例并拒绝后续 Register（幂等）。
 //
-// 防重入（2026-11-28 治理波 B1 契约燃尽）：收编组件自身 sync.Once——首次
-// 之外立即返回 nil。行为与此前等价：closed 置位后重入本就是「锁内空转」
-// 返回 nil；stop 失败的条目本就随 regs 整体清空而不存在 Close 级重试路径
-// （逐条重试走 Deregister）。
+// 可重试（2026-12-23 审计修复）：不再先清空账本——每个条目只有在 stop
+// （Revoke）成功后才从 regs 移除；Revoke 失败的条目保留在账本中，后续
+// Close 再次调用或 Deregister 均可重试，避免「账本清空后失败租约永久
+// 无法撤销（只能等 TTL）且 Deregister 不可达」。全部成功后重复 Close 的
+// 账本为空，自然幂等返回 nil。
+//
+// 有界清理上下文：Close 常处于停机流程，调用方 ctx 可能已被取消；用
+// context.WithoutCancel 剥离取消信号（保留 values）并套 probe.Window 上界，
+// 保证撤销租约仍被尽力执行且单条清理不会无限挂起。
 func (r *Registrar) Close(ctx context.Context) error {
+	r.mu.Lock()
+	r.closed = true
+	snapshot := make(map[string]*registration, len(r.regs))
+	for key, reg := range r.regs {
+		snapshot[key] = reg
+	}
+	r.mu.Unlock()
+
 	var errs []error
-	r.closeOnce.Do(func() {
+	for key, reg := range snapshot {
+		// 并发 Close/Deregister 已处理或替换该条目：跳过本次清理。
 		r.mu.Lock()
-		r.closed = true
-		regs := r.regs
-		r.regs = make(map[string]*registration)
+		if r.regs[key] != reg {
+			r.mu.Unlock()
+			continue
+		}
 		r.mu.Unlock()
 
-		for key, reg := range regs {
-			if err := r.stop(ctx, reg); err != nil {
-				errs = append(errs, pkgerrors.Wrapf(err, "%s", key))
-			}
+		sctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), probe.Window)
+		err := r.stop(sctx, reg)
+		cancel()
+		if err != nil {
+			errs = append(errs, pkgerrors.Wrapf(err, "%s", key))
+			continue // 失败条目保留在 regs，留给后续 Close/Deregister 重试
 		}
-	})
+		r.mu.Lock()
+		if r.regs[key] == reg {
+			delete(r.regs, key)
+		}
+		r.mu.Unlock()
+	}
 	return errors.Join(errs...)
 }
 

@@ -115,9 +115,9 @@ func (s *Subscriber) Subscribe(ctx context.Context, serviceName string, cb func(
 			func(ctx context.Context, rev int64) clientv3.WatchChan {
 				return s.cli.Watch(ctx, dir, clientv3.WithPrefix(), clientv3.WithRev(rev))
 			},
-			func(wresp clientv3.WatchResponse) {
+			func(wresp clientv3.WatchResponse) error {
 				if len(wresp.Events) == 0 {
-					return
+					return nil
 				}
 				// 事件批取数套探活窗口（#202）：h.ctx 由 WithCancel(Background)
 				// 派生、无 deadline——etcd 半开连接/网络黑洞下 fetchInstances 内
@@ -131,15 +131,17 @@ func (s *Subscriber) Subscribe(ctx context.Context, serviceName string, cb func(
 				fcancel()
 				if err != nil {
 					if h.ctx.Err() != nil {
-						return // 取数窗口内被退订：runWatchLoop 统一退出
+						return err // 取数窗口内被退订：runWatchLoop 统一退出
 					}
-					log.Warn("refresh after watch event failed", "service", serviceName, logx.ErrKey, err)
-					return
+					// 返回 error 交 runWatchLoop 触发退避重建 watch + resnap
+					// 重取快照：不能只 Warn 丢弃（最后一次变更永久不投递）。
+					return errors.Wrapf(err, "etcdx registry: refresh after watch event failed (service %s)", serviceName)
 				}
 				if h.superseded.Load() {
-					return // 取数窗口内被取代：过期快照丢弃（#84）
+					return nil // 取数窗口内被取代：过期快照丢弃（#84）
 				}
 				safeNotify(serviceName, func() { cb(insts) }) // cb panic 不终结循环（#87）
+				return nil
 			},
 			func(ctx context.Context) (int64, func(), error) {
 				resp, err := s.cli.Get(ctx, dir, clientv3.WithPrefix())

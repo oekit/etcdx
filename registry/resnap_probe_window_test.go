@@ -58,7 +58,7 @@ func TestRunWatchLoopResnapBoundedByProbeWindow(t *testing.T) {
 	async.GoSafe(func() {
 		defer close(done)
 		runWatchLoop(h, "t196", 1, startWatch,
-			func(clientv3.WatchResponse) {},
+			func(clientv3.WatchResponse) error { return nil },
 			resnap,
 		)
 	})
