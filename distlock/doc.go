@@ -6,14 +6,12 @@
 // # 跨后端错误面（#123 单源后）
 //
 // 错误哨兵即 pkg/distlock 的契约哨兵（同值别名）：ErrLockNotAcquired /
-// ErrLockTimeout / ErrLockNotHeld（历史名 [ErrNotOwner]）——同一进程只此
-// 一套值，适配层绑哪一侧哨兵做 errors.Is 分类都不漂移（429 不再变 500），
-// 历史 #86/#112 的 sentinel.Is 同文案等价与 IsOneOf 双向判定补丁已随契约
-// 单源删除。文案映射注意：ErrNotOwner 历史文案是 "lock not owned by this
-// owner"，契约单源后统一为 pkg 哨兵文案 "lock not held by this owner"
-// （对外文案变化，见 changelog）。Unlock 对非持有者显式报 ErrLockNotHeld
-// （redisx 侧同样在其 #115 对齐为显式报错），两侧不再一边静默一边报错。
-// 机制级差异（亚秒 TTL 精度、降级放行面）见 Locker 类型注释的统一口径。
+// ErrLockTimeout / ErrLockNotHeld——同一进程只此一套值，适配层绑哪一侧
+// 哨兵做 errors.Is 分类都不漂移（429 不再变 500），历史 #86/#112 的
+// sentinel.Is 同文案等价与 IsOneOf 双向判定补丁已随契约单源删除。Unlock
+// 对非持有者直接返回 pkgdistlock.ErrLockNotHeld（redisx 侧同样在其 #115
+// 对齐为显式报错），两侧不再一边静默一边报错。机制级差异（亚秒 TTL 精度、
+// 降级放行面）见 Locker 类型注释的统一口径。
 //
 // # 实现机制
 //

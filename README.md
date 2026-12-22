@@ -73,8 +73,9 @@ _ = distlock.WithLock(ctx, locker, "deploy:user", 30*time.Second, 10*time.Second
 `distlock.EtcdLocker` 实现 `pkg/distlock.Locker` 后端中立契约（#123 契约单源，
 `Locker` 为其类型别名）：面向接口消费（如 `data/distlock` 门面）时，两种后端
 可直接替换，业务代码零改动。哨兵错误（`ErrLockNotAcquired`/`ErrLockTimeout`/
-`ErrLockNotHeld`，历史名 `ErrNotOwner`）是 `pkg/distlock` 契约哨兵的同值别名
-——errors.Is 判定不再有跨包身份分裂，历史 `IsOneOf` 补丁已随契约单源删除。
+`ErrLockNotHeld`）是 `pkg/distlock` 契约哨兵的同值别名——errors.Is 判定不再
+有跨包身份分裂，历史 `IsOneOf` 补丁已随契约单源删除；`Unlock` 非持有者直接
+返回 `pkgdistlock.ErrLockNotHeld`。
 
 ## 边界
 

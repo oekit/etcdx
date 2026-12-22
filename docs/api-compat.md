@@ -52,7 +52,7 @@ breaking = 改已有导出符号的签名 / 改可观测语义 / 改默认值 / 
 | 包 | 级别 | since | 说明 |
 |---|---|---|---|
 | `.`（包名 `etcdx`） | Experimental | v0.1.0 | etcd 客户端封装根包：生产消费方为零，不承诺兼容 |
-| `distlock` | Experimental | v0.3.1 | etcd 分布式锁（pkg/distlock.Locker 契约实现）：生产消费方为零，不承诺兼容 |
+| `distlock` | Experimental | v0.6.0 | etcd 分布式锁（pkg/distlock.Locker 契约实现）：生产消费方为零，不承诺兼容；v0.6.0 删除 ErrNotOwner 别名、Unlock 直接返回 pkgdistlock.ErrLockNotHeld |
 | `registry` | Experimental | v0.4.1 | registry SPI 的 etcd 实现：生产消费方为零，不承诺兼容 |
 | `internal/keyseg` | Experimental | v0.3.2 | internal 键路径段边界校验单源，外部不可 import |
 | `internal/probe` | Experimental | v0.3.5 | internal 探活有界窗口数值单源，外部不可 import |
@@ -78,9 +78,11 @@ breaking = 改已有导出符号的签名 / 改可观测语义 / 改默认值 / 
   伞仓 BOM 一行 v0.4.3，无 import 伴随）⇒ **Experimental**。全仓已公告
   breaking（v0.2.0 / v0.3.0 / v0.4.0）均落在 registry/distlock 子包，根包自
   v0.1.0 落地以来无已公告 breaking ⇒ `since` 取首次落地发布版 **v0.1.0**。
-- **distlock**：0 仓 / 0 文件 ⇒ **Experimental**；最后已公告 breaking 为
-  v0.3.0（契约单源：Locker 改 pkg 类型别名、哨兵文案统一、删 sentinel.Is/
-  IsOneOf、WithLock 薄委托单源），下一发布版 v0.3.1，`since` 记 **v0.3.1**。
+- **distlock**：0 仓 / 0 文件 ⇒ **Experimental**；历史 breaking 含 v0.3.0
+  （契约单源：Locker 改 pkg 类型别名、哨兵文案统一、删 sentinel.Is/IsOneOf、
+  WithLock 薄委托单源）与 v0.6.0（删除导出兼容别名 `ErrNotOwner`，Unlock
+  非持有者直接返回 canonical `pkgdistlock.ErrLockNotHeld`，同值、`errors.Is`
+  可判）；`since` 记 **v0.6.0**。
 - **registry**：0 仓 / 0 文件 ⇒ **Experimental**；最后已公告 breaking 为
   v0.4.0（裸 `Option` 改名 `RegistryOption`/`RegistryOptionFunc`，#240），
   下一发布版 v0.4.1，`since` 记 **v0.4.1**（更早的 v0.2.0 四构造器改

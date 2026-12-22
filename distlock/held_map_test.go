@@ -2,6 +2,7 @@ package distlock
 
 import (
 	"context"
+	"errors"
 	"testing"
 )
 
@@ -11,7 +12,7 @@ import (
 // 缺陷成因：held 是「key → 条目」的单层映射，写入时直接 `l.held[key] = ...`
 // ⇒ 后写者**静默覆盖**前一个 ⇒
 //   - 前一个的 Session 永远不被 Close（租约继续续期 ⇒ 锁不释放）；
-//   - 前一个 owner 的 Unlock 因 ownerID 不匹配报 ErrNotOwner ⇒ 它的锁也放不掉。
+//   - 前一个 owner 的 Unlock 因 ownerID 不匹配报 ErrLockNotHeld ⇒ 它的锁也放不掉。
 //
 // 典型触发路径：进程已真实持有 key 的锁，随后 etcd 不可用、另一次加锁走降级
 // 放行路径（degradeOrFail 也会写 held）⇒ 真实持有记录被降级记录顶掉。
@@ -39,9 +40,9 @@ func TestLocker_Unlock_ExactOwner(t *testing.T) {
 	l.setHeld("k", "owner-A", &heldLock{ownerID: "owner-A"})
 	l.setHeld("k", "owner-B", &heldLock{ownerID: "owner-B"})
 
-	// 不存在的 owner ⇒ ErrNotOwner，且不影响他人记录。
-	if err := l.Unlock(context.Background(), "k", "owner-X"); err != ErrNotOwner {
-		t.Fatalf("未知 owner 的 Unlock 应返回 ErrNotOwner，实得 %v", err)
+	// 不存在的 owner ⇒ ErrLockNotHeld，且不影响他人记录。
+	if err := l.Unlock(context.Background(), "k", "owner-X"); !errors.Is(err, ErrLockNotHeld) {
+		t.Fatalf("未知 owner 的 Unlock 应返回 ErrLockNotHeld，实得 %v", err)
 	}
 	if len(l.held["k"]) != 2 {
 		t.Fatalf("失败的 Unlock 影响了他人记录：%v", l.held["k"])

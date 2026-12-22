@@ -44,16 +44,9 @@ var (
 
 	// ErrLockNotHeld 表示 Unlock 时锁不存在或已易主——本次 Unlock **没有
 	// 删除任何锁**（调用方不得继续假装持有）。契约名与 pkg/distlock、
-	// redisx/distlock 对齐。
+	// redisx/distlock 对齐；Unlock 直接返回 pkgdistlock.ErrLockNotHeld
+	// （同值），errors.Is 两侧任一写法均命中。
 	ErrLockNotHeld = pkgdistlock.ErrLockNotHeld
-
-	// ErrNotOwner 是 [ErrLockNotHeld] 的历史名（#123 哨兵映射）：本包历史
-	// 哨兵文案 "lock not owned by this owner" 与 redisx 侧同语义哨兵文案
-	// 不同（"lock not held by this owner"），是 #86/#112 补丁的根源之一。
-	// 契约单源后统一映射到 pkg 的 ErrLockNotHeld——**对外文案随之变为
-	// "lock not held by this owner"**（changelog BREAKING 注记），值身份
-	// 与 ErrLockNotHeld / pkg/distlock.ErrLockNotHeld 完全一致。
-	ErrNotOwner = pkgdistlock.ErrLockNotHeld
 )
 
 // Locker 是分布式锁接口（#123 契约单源）：**类型别名**指向
@@ -66,9 +59,9 @@ var (
 // 逐条列明，不再宣称无条件的「换实现不改变行为」，#86）：
 //
 //   - 哨兵即 pkg/distlock 哨兵（同值别名）：ErrLockNotAcquired /
-//     ErrLockTimeout / ErrNotOwner(=ErrLockNotHeld) 与 redisx 侧（迁移后）
-//     同一套值，errors.Is 判定不再有跨包身份分裂。
-//   - Unlock 非持有者**显式报错**：返回 ErrLockNotHeld（历史名 ErrNotOwner）；
+//     ErrLockTimeout / ErrLockNotHeld 与 redisx 侧同一套值，errors.Is 判定
+//     不再有跨包身份分裂。
+//   - Unlock 非持有者**显式报错**：直接返回 pkgdistlock.ErrLockNotHeld；
 //     redisx 自其对齐修复（其 #115）起同样对非持有者显式报错而非静默
 //     no-op——静默会让「锁没放掉」不可观测，调用方误以为已释放。
 //   - ttl 必须为正：ttl≤0 直接报错（与 redisx 的 "ttl must be positive"
@@ -104,7 +97,7 @@ type EtcdLocker struct {
 	// 多个持有者（降级放行与真实持锁并存、或上层对同一 key 重复加锁）。单层
 	// 映射会让后写者**静默覆盖**前一个 ⇒ 前一个的 Session 永远不被关闭
 	// （租约继续续期 ⇒ 锁不释放），且前一个 owner 的 Unlock 因 ownerID 不匹配
-	// 报 ErrNotOwner ⇒ 它的锁也放不掉。
+	// 报 ErrLockNotHeld ⇒ 它的锁也放不掉。
 	held map[string]map[string]*heldLock
 
 	// releaseFunc 仅供包内测试注入释放结果（nil = 走真实 release）。
@@ -121,7 +114,7 @@ type heldLock struct {
 	// （Unlock / Close 时调用；安全网自行触发后由它自己结束）。
 	stopSafety func()
 	// releasing 表示一次 Unlock/Close 的释放正在进行（l.mu 保护）。
-	// 释放失败时记录保留并复位；并发的第二个 Unlock 收到 ErrNotOwner
+	// 释放失败时记录保留并复位；并发的第二个 Unlock 收到 ErrLockNotHeld
 	// （与「记录已删除」的单次释放语义一致），不会重复发起 Delete/Revoke。
 	releasing bool
 }
@@ -421,7 +414,7 @@ func (l *EtcdLocker) setHeld(key, ownerID string, h *heldLock) {
 //
 // **先释放、成功后再删除 held 记录**：通信类失败（网络瞬断 / ctx 在发
 // Delete/Revoke 前到期）时锁可能仍在 etcd 里，若先把记录删掉，调用方按
-// 契约重试 Unlock 只会得到 ErrNotOwner（=ErrLockNotHeld 终态），锁只能
+// 契约重试 Unlock 只会得到 ErrLockNotHeld（终态），锁只能
 // 等 TTL 自然过期。现在失败记录保留并返回可重试错误——同一 (key,
 // ownerID) 可再次 Unlock；释放路径幂等（重复 Delete/Revoke 无害，
 // ErrLockReleased 视作已释放），成功或判定「租约已不存在」后才删记录。
@@ -434,7 +427,7 @@ func (l *EtcdLocker) Unlock(ctx context.Context, key, ownerID string) error {
 	h := l.held[key][ownerID]
 	if h == nil || h.releasing {
 		l.mu.Unlock()
-		return ErrNotOwner
+		return pkgdistlock.ErrLockNotHeld
 	}
 	h.releasing = true
 	l.mu.Unlock()
@@ -576,7 +569,7 @@ func (l *EtcdLocker) release(ctx context.Context, key string, h *heldLock) error
 		if unlockErr != nil {
 			log.Warn("unlock failed and lease already gone", "key", key, logx.ErrKey, unlockErr)
 		}
-		return pkgerrors.Wrapf(ErrLockNotHeld, "etcdx distlock: unlock %s", key)
+		return pkgerrors.Wrapf(pkgdistlock.ErrLockNotHeld, "etcdx distlock: unlock %s", key)
 	}
 	return err
 }

@@ -13,8 +13,8 @@ import (
 )
 
 // #123 契约单源回归：本包哨兵是 pkg/distlock 契约哨兵的同值别名（不是
-// 文案等价补丁），ErrNotOwner 映射到 ErrLockNotHeld；sentinel.Is / IsOneOf
-// 双向文案匹配机制已删除，跨包分类只靠同值身份 + 裸 errors.Is。
+// 文案等价补丁）；sentinel.Is / IsOneOf 双向文案匹配机制已删除，跨包分类
+// 只靠同值身份 + 裸 errors.Is。
 
 // TestSentinelsArePkgContractValues 钉住哨兵映射（#123）：本包哨兵与
 // pkg/distlock 契约哨兵是**同一个值**——同进程只此一套，errors.Is 双向
@@ -28,9 +28,6 @@ func TestSentinelsArePkgContractValues(t *testing.T) {
 	if ErrLockTimeout != pkgdistlock.ErrLockTimeout {
 		t.Fatal("ErrLockTimeout 应是 pkg/distlock 契约哨兵的同值别名（#123）")
 	}
-	if ErrNotOwner != pkgdistlock.ErrLockNotHeld {
-		t.Fatal("ErrNotOwner 应映射到 pkg/distlock.ErrLockNotHeld（#123 哨兵映射表）")
-	}
 	if ErrLockNotHeld != pkgdistlock.ErrLockNotHeld {
 		t.Fatal("ErrLockNotHeld 应是 pkg/distlock 契约哨兵的同值别名（#123）")
 	}
@@ -42,9 +39,6 @@ func TestSentinelsArePkgContractValues(t *testing.T) {
 	}
 	if !errors.Is(pkgdistlock.ErrLockTimeout, ErrLockTimeout) { //nolint:staticcheck // SA1032 误报：两侧是同一值，此处刻意断言反方向（#112 缺口由同值身份关闭）
 		t.Fatal("errors.Is(pkg.ErrLockTimeout, etcdx.ErrLockTimeout) = false; want true（同值双向）")
-	}
-	if !errors.Is(pkgdistlock.ErrLockNotHeld, ErrNotOwner) { //nolint:staticcheck // SA1032 误报：两侧是同一值，此处刻意断言反方向（#123 映射双向）
-		t.Fatal("errors.Is(pkg.ErrLockNotHeld, etcdx.ErrNotOwner) = false; want true（映射同值）")
 	}
 
 	// 哨兵间互不误判、无关错误不误入
@@ -64,20 +58,15 @@ func TestSentinelsArePkgContractValues(t *testing.T) {
 	}
 }
 
-// TestSentinelTextsContractPinned 钉住对外文案（#123 哨兵映射）：NotAcquired/
-// Timeout 文案与历史逐字一致；ErrNotOwner 文案由 "lock not owned by this
-// owner" 统一为 pkg 契约文案 "lock not held by this owner"（对外文案变化，
-// changelog BREAKING 注记）——上游若按旧文案做聚合/匹配必须改走 errors.Is。
+// TestSentinelTextsContractPinned 钉住对外文案（#123 契约单源）：NotAcquired/
+// Timeout/NotHeld 文案与 pkg/distlock 契约文案一致——上游若按文案做聚合/
+// 匹配必须改走 errors.Is。
 func TestSentinelTextsContractPinned(t *testing.T) {
 	if got := ErrLockNotAcquired.Error(); got != "lock not acquired" {
 		t.Fatalf("ErrLockNotAcquired 文案 = %q; want %q", got, "lock not acquired")
 	}
 	if got := ErrLockTimeout.Error(); got != "lock acquire timeout" {
 		t.Fatalf("ErrLockTimeout 文案 = %q; want %q", got, "lock acquire timeout")
-	}
-	if got := ErrNotOwner.Error(); got != "lock not held by this owner" {
-		t.Fatalf("ErrNotOwner 文案 = %q; want %q（#123 映射后的 pkg 契约文案）",
-			got, "lock not held by this owner")
 	}
 	if got := ErrLockNotHeld.Error(); got != "lock not held by this owner" {
 		t.Fatalf("ErrLockNotHeld 文案 = %q; want %q", got, "lock not held by this owner")
@@ -132,9 +121,9 @@ func TestLockerErrorSurfaceClassifiesViaPkgSentinels(t *testing.T) {
 	if got := classify(err); got != "not-held" {
 		t.Fatalf("Unlock 非持有者的错误分类 = %s (err=%v); want not-held", got, err)
 	}
-	// 历史名与契约名命中同一个值
-	if !errors.Is(err, ErrNotOwner) || !errors.Is(err, ErrLockNotHeld) {
-		t.Fatal("Unlock 非持有者错误应同时命中 ErrNotOwner 与 ErrLockNotHeld（同值）")
+	// Unlock 直接返回 pkgdistlock.ErrLockNotHeld：包级别名与 pkg 哨兵均命中。
+	if !errors.Is(err, pkgdistlock.ErrLockNotHeld) || !errors.Is(err, ErrLockNotHeld) {
+		t.Fatal("Unlock 非持有者错误应同时命中 pkgdistlock.ErrLockNotHeld 与 ErrLockNotHeld（同值）")
 	}
 
 	// 场景 3：Lock 超时 → 分类 timeout
