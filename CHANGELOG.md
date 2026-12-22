@@ -2,6 +2,10 @@
 
 所有 notable 变更记录如下。格式参考 [Keep a Changelog](https://keepachangelog.com/)。
 
+## [v0.7.0] — 2026-12-22
+
+- BREAKING(distlock): NewEtcdLocker 对显式 WithPrefix("") / 纯斜杠前缀构造期 fail-fast（不再静默回落 /oekit/distlock 默认前缀）
+
 ## [v0.6.0] — 2026-12-22
 
 - BREAKING(distlock): 删除 ErrNotOwner 历史别名——Unlock 等非持有者/终态路径直接返回规范哨兵 pkgdistlock.ErrLockNotHeld（errors.Is 判定不变）
