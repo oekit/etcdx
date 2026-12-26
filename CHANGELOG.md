@@ -2,6 +2,12 @@
 
 所有 notable 变更记录如下。格式参考 [Keep a Changelog](https://keepachangelog.com/)。
 
+## [v0.7.3] — 2026-12-26
+
+- Health/HealthDetail 零探测时错误文案与事实一致（#345）
+
+关联问题单：etcdx#345。
+
 ## [v0.7.2] — 2026-12-23
 
 - fix(registry): Registrar.Close 用 sync.Once 一次性置 closed 标记，保留失败条目可重试（code_pattern R1 收口）
