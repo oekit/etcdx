@@ -31,10 +31,12 @@ type EndpointHealth struct {
 func (c *Client) HealthDetail(ctx context.Context) ([]EndpointHealth, error) {
 	total, cancel := context.WithTimeout(ctx, healthTotalBudget)
 	defer cancel()
-	detail := make([]EndpointHealth, 0, len(c.Endpoints()))
+	endpoints := c.Endpoints()
+	detail := make([]EndpointHealth, 0, len(endpoints))
 	var lastErr error
 	anyOK := false
-	for _, ep := range c.Endpoints() {
+	probed := 0
+	for _, ep := range endpoints {
 		if total.Err() != nil {
 			// 总预算耗尽：剩余端点记为未探测（不假装探测过）。
 			detail = append(detail, EndpointHealth{
@@ -46,6 +48,7 @@ func (c *Client) HealthDetail(ctx context.Context) ([]EndpointHealth, error) {
 		epCtx, epCancel := context.WithTimeout(total, healthEndpointWindow)
 		_, err := c.Status(epCtx, ep)
 		epCancel()
+		probed++
 		h := EndpointHealth{Endpoint: ep, OK: err == nil}
 		if err != nil {
 			h.Err = errors.Wrapf(err, "etcdx: endpoint %s status failed", ep)
@@ -59,8 +62,22 @@ func (c *Client) HealthDetail(ctx context.Context) ([]EndpointHealth, error) {
 		return nil, pkgstderrors.New("etcdx: no endpoints")
 	}
 	if !anyOK {
+		if probed == 0 {
+			// 零探测（调用方 ctx 已取消/总预算在首个端点前耗尽，#345）：
+			// 一个端点都没探测过，不能断言「全部端点不可达」。
+			cause := total.Err()
+			if cause == nil {
+				cause = pkgstderrors.New("etcdx: no endpoint probed")
+			}
+			return detail, errors.Wrapf(cause, "etcdx: health check failed: budget exhausted before any probe")
+		}
 		if lastErr == nil {
 			lastErr = pkgstderrors.New("etcdx: all endpoints unhealthy")
+		}
+		if probed < len(detail) {
+			// 有端点探测失败、其余因总预算耗尽未探测：同样不能断言「全部
+			// 端点不可达」（全部探测过且全部失败才是该结论的前提）。
+			return detail, errors.Wrapf(lastErr, "etcdx: health check failed（部分端点未探测）")
 		}
 		return detail, errors.Wrapf(lastErr, "etcdx: health check failed（全部端点不可达）")
 	}

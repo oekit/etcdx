@@ -67,8 +67,13 @@ var (
 func (c *Client) Health(ctx context.Context) error {
 	total, cancel := context.WithTimeout(ctx, healthTotalBudget)
 	defer cancel()
+	endpoints := c.Endpoints()
+	if len(endpoints) == 0 {
+		return errors.Wrapf(errors.New("etcdx: no endpoints"), "etcdx: health check failed")
+	}
 	var lastErr error
-	for _, ep := range c.Endpoints() {
+	probed := 0
+	for _, ep := range endpoints {
 		if total.Err() != nil {
 			break // 总预算耗尽：不再探测剩余 endpoint（#125 总预算兜底）
 		}
@@ -76,13 +81,20 @@ func (c *Client) Health(ctx context.Context) error {
 		epCtx, epCancel := context.WithTimeout(total, healthEndpointWindow)
 		_, err := c.Status(epCtx, ep)
 		epCancel()
+		probed++
 		if err == nil {
 			return nil
 		}
 		lastErr = err
 	}
-	if lastErr == nil {
-		lastErr = errors.New("etcdx: no endpoints")
+	if probed == 0 {
+		// 零探测（调用方 ctx 已取消/总预算在首个端点前耗尽，#345）：端点
+		// 配置非空，如实上报真实原因，不冒称「no endpoints」。
+		cause := total.Err()
+		if cause == nil {
+			cause = errors.New("etcdx: no endpoint probed")
+		}
+		return errors.Wrapf(cause, "etcdx: health check failed: budget exhausted before any probe")
 	}
 	return errors.Wrapf(lastErr, "etcdx: health check failed")
 }
