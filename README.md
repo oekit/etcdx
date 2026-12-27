@@ -57,12 +57,18 @@ client, _ := etcdx.NewClientFromConfig(ctx, etcdx.EtcdConfig{
 })
 
 // 服务注册（进程崩溃租约到期自动摘除）
-reg := etcdreg.NewRegistrar(client.Client(), etcdreg.WithPrefix("/myapp"), etcdreg.WithTTL(15*time.Second))
+reg, err := etcdreg.NewRegistrar(client.Client, etcdreg.WithPrefix("/myapp"), etcdreg.WithTTL(15*time.Second))
+if err != nil {
+    return err
+}
 _ = reg.Register(ctx, regcore.Instance{Service: "user", IP: "10.0.0.1", Port: 8080})
 defer reg.Close(ctx)
 
 // 分布式锁（与 redisx/distlock.Locker 同形）
-locker := distlock.NewEtcdLocker(client.Client(), distlock.WithPrefix("myapp"))
+locker, err := distlock.NewEtcdLocker(client.Client, distlock.WithPrefix("myapp"))
+if err != nil {
+    return err
+}
 _ = distlock.WithLock(ctx, locker, "deploy:user", 30*time.Second, 10*time.Second, func() error {
     return doDeploy()
 })
