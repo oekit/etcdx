@@ -2,6 +2,12 @@
 
 所有 notable 变更记录如下。格式参考 [Keep a Changelog](https://keepachangelog.com/)。
 
+## [v0.7.4] — 2026-12-28
+
+- fix: 导出 ctx 入口统一 nil ctx 兜底归一；修正 README/doc.go 快速接入示例（#351 #353）
+
+关联问题单：etcdx#351、etcdx#353。
+
 ## [v0.7.3] — 2026-12-26
 
 - Health/HealthDetail 零探测时错误文案与事实一致（#345）
