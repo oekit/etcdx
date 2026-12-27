@@ -8,6 +8,7 @@ import (
 
 	"github.com/oekit/concurrency/async"
 	"github.com/oekit/logx"
+	"github.com/oekit/pkg/contextx"
 	pkgerrors "github.com/oekit/pkg/errors"
 	regcore "github.com/oekit/registry"
 	"go.etcd.io/etcd/api/v3/v3rpc/rpctypes"
@@ -79,6 +80,8 @@ func NewRegistrar(cli *clientv3.Client, opts ...RegistryOptionFunc) (*Registrar,
 // 先到者的注册，先到者的监护 goroutine 与租约必被回收，不会孤儿化。
 // 注册成功返回后，续约与重注册与调用方 ctx 无关，由 Deregister/Close 终止。
 func (r *Registrar) Register(ctx context.Context, inst regcore.Instance) error {
+	// nil ctx 兜底归一（etcdx#353）。
+	ctx = contextx.OrBackground(ctx)
 	if err := validateInstance(inst); err != nil {
 		return err
 	}
@@ -152,6 +155,8 @@ func (r *Registrar) Register(ctx context.Context, inst regcore.Instance) error {
 // 失败可重试：仅在 stop（Revoke）成功后从账本移除；Revoke 失败时条目保留
 // （Deregister/Close 再次调用均可重试），不会像旧实现那样删表后丢失租约。
 func (r *Registrar) Deregister(ctx context.Context, inst regcore.Instance) error {
+	// nil ctx 兜底归一（etcdx#353）。
+	ctx = contextx.OrBackground(ctx)
 	if err := validateInstance(inst); err != nil {
 		return err
 	}
@@ -191,6 +196,8 @@ func (r *Registrar) Deregister(ctx context.Context, inst regcore.Instance) error
 // context.WithoutCancel 剥离取消信号（保留 values）并套 probe.Window 上界，
 // 保证撤销租约仍被尽力执行且单条清理不会无限挂起。
 func (r *Registrar) Close(ctx context.Context) error {
+	// nil ctx 兜底归一（etcdx#353）。
+	ctx = contextx.OrBackground(ctx)
 	r.closeOnce.Do(func() {
 		r.mu.Lock()
 		r.closed = true

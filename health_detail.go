@@ -4,6 +4,7 @@ import (
 	"context"
 	pkgstderrors "errors"
 
+	"github.com/oekit/pkg/contextx"
 	errors "github.com/oekit/pkg/errors"
 )
 
@@ -29,6 +30,8 @@ type EndpointHealth struct {
 // 不可达是查询结果不是错误（etcd 容忍部分端点挂，客户端会切换到可达
 // 端点；坏端点由调用方据明细自行告警）。
 func (c *Client) HealthDetail(ctx context.Context) ([]EndpointHealth, error) {
+	// nil ctx 兜底归一（etcdx#353）。
+	ctx = contextx.OrBackground(ctx)
 	total, cancel := context.WithTimeout(ctx, healthTotalBudget)
 	defer cancel()
 	endpoints := c.Endpoints()

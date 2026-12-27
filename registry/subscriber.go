@@ -7,6 +7,7 @@ import (
 
 	"github.com/oekit/concurrency/retry"
 	"github.com/oekit/logx"
+	"github.com/oekit/pkg/contextx"
 	errors "github.com/oekit/pkg/errors"
 	regcore "github.com/oekit/registry"
 	clientv3 "go.etcd.io/etcd/client/v3"
@@ -56,6 +57,8 @@ func NewSubscriber(cli *clientv3.Client, opts ...RegistryOptionFunc) (*Subscribe
 // 旧句柄保留在 retired 待退出槽位，新订阅仍能等到其退出后才投递（#149——
 // 此前先删 map 再 supersede，重建订阅读到 old==nil，交接被绕过）。
 func (s *Subscriber) Subscribe(ctx context.Context, serviceName string, cb func([]regcore.Instance)) error {
+	// nil ctx 兜底归一（etcdx#353）。
+	ctx = contextx.OrBackground(ctx)
 	if serviceName == "" {
 		return errors.New("etcdx registry: service name is empty")
 	}
