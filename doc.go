@@ -13,7 +13,14 @@
 //
 // 注册发现（SPI 对接 nns/registry 链路）：
 //
-//	reg, err := registry.NewRegistrar(client.Client(), registry.WithPrefix("/myapp"))
+//	import (
+//	    "github.com/oekit/etcdx"
+//	    "github.com/oekit/etcdx/distlock"
+//	    etcdreg "github.com/oekit/etcdx/registry"
+//	    regcore "github.com/oekit/registry"
+//	)
+//
+//	reg, err := etcdreg.NewRegistrar(client.Client, etcdreg.WithPrefix("/myapp"))
 //	if err != nil {
 //	    return err
 //	}
@@ -21,7 +28,7 @@
 //
 // 分布式锁：
 //
-//	locker, err := distlock.NewEtcdLocker(client.Client(), distlock.WithPrefix("myapp"))
+//	locker, err := distlock.NewEtcdLocker(client.Client, distlock.WithPrefix("myapp"))
 //	if err != nil {
 //	    return err
 //	}
