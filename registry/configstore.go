@@ -3,6 +3,7 @@ package registry
 import (
 	"context"
 
+	"github.com/oekit/pkg/contextx"
 	errors "github.com/oekit/pkg/errors"
 	regcore "github.com/oekit/registry"
 	clientv3 "go.etcd.io/etcd/client/v3"
@@ -38,6 +39,8 @@ func NewConfigStore(cli *clientv3.Client, opts ...RegistryOptionFunc) (*ConfigSt
 
 // PutConfig 写入配置（SPI 之外的便捷方法：供运维脚本/测试灌配置）。
 func (c *ConfigStore) PutConfig(ctx context.Context, dataID, group, content string) error {
+	// nil ctx 兜底归一（etcdx#353）。
+	ctx = contextx.OrBackground(ctx)
 	if dataID == "" {
 		return errors.New("etcdx registry: dataID is empty")
 	}
@@ -53,6 +56,8 @@ func (c *ConfigStore) PutConfig(ctx context.Context, dataID, group, content stri
 
 // GetConfig 拉取配置内容；键不存在返回空字符串（非错误）。
 func (c *ConfigStore) GetConfig(ctx context.Context, dataID, group string) (string, error) {
+	// nil ctx 兜底归一（etcdx#353）。
+	ctx = contextx.OrBackground(ctx)
 	if dataID == "" {
 		return "", errors.New("etcdx registry: dataID is empty")
 	}
@@ -93,6 +98,8 @@ func (c *ConfigStore) checkConfigName(dataID, group string) error {
 // 或 Close 之后立即重建监听同样遵守 #84 交接：被摘除的旧句柄保留在 retired
 // 待退出槽位，新监听仍能等到其退出后才投递（#149）。
 func (c *ConfigStore) ListenConfig(ctx context.Context, dataID, group string, onChange func(data string)) error {
+	// nil ctx 兜底归一（etcdx#353）。
+	ctx = contextx.OrBackground(ctx)
 	if dataID == "" {
 		return errors.New("etcdx registry: dataID is empty")
 	}

@@ -5,6 +5,7 @@ import (
 	stderrors "errors"
 	"time"
 
+	"github.com/oekit/pkg/contextx"
 	errors "github.com/oekit/pkg/errors"
 	clientv3 "go.etcd.io/etcd/client/v3"
 )
@@ -28,6 +29,8 @@ type EtcdConfig struct {
 //	    Endpoints: []string{"127.0.0.1:2379"},
 //	})
 func NewClientFromConfig(ctx context.Context, cfg EtcdConfig) (*Client, error) {
+	// nil ctx 兜底归一（etcdx#353）。
+	ctx = contextx.OrBackground(ctx)
 	c, err := NewClient(&clientv3.Config{
 		Endpoints:   cfg.Endpoints,
 		Username:    cfg.Username,

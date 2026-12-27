@@ -5,6 +5,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/oekit/pkg/contextx"
 	errors "github.com/oekit/pkg/errors"
 	clientv3 "go.etcd.io/etcd/client/v3"
 )
@@ -65,6 +66,8 @@ var (
 // 预算内全部瞬时失败，健康判定退化为「第一个 endpoint 的状态」；总预算
 // 10s 兜住多 endpoint 串行探测的最坏总时长（探测类 ≤10s 区间内）。
 func (c *Client) Health(ctx context.Context) error {
+	// nil ctx 兜底归一（etcdx#353）。
+	ctx = contextx.OrBackground(ctx)
 	total, cancel := context.WithTimeout(ctx, healthTotalBudget)
 	defer cancel()
 	endpoints := c.Endpoints()

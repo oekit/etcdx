@@ -4,6 +4,7 @@ import (
 	"context"
 	"time"
 
+	"github.com/oekit/pkg/contextx"
 	pkgdistlock "github.com/oekit/pkg/distlock"
 )
 
@@ -21,5 +22,7 @@ import (
 // 的独立短超时 ctx（不携带 caller ctx 取值，3s 为魔法常数）。
 // 释放失败只记日志不覆盖 fn 的返回值（租约到期兜底释放）。
 func WithLock(ctx context.Context, locker Locker, key string, ttl, timeout time.Duration, fn func() error) error {
+	// nil ctx 兜底归一（etcdx#353）。
+	ctx = contextx.OrBackground(ctx)
 	return pkgdistlock.WithLock(ctx, locker, key, ttl, timeout, fn)
 }

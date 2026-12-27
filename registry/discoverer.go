@@ -6,6 +6,7 @@ import (
 	"slices"
 
 	"github.com/oekit/logx"
+	"github.com/oekit/pkg/contextx"
 	errors "github.com/oekit/pkg/errors"
 	regcore "github.com/oekit/registry"
 	clientv3 "go.etcd.io/etcd/client/v3"
@@ -33,6 +34,8 @@ func NewDiscoverer(cli *clientv3.Client, opts ...RegistryOptionFunc) (*Discovere
 // Discover 返回服务当前存活实例（按地址排序，结果确定）；无实例返回
 // regcore.ErrNoInstances。
 func (d *Discoverer) Discover(ctx context.Context, serviceName string) ([]regcore.Instance, error) {
+	// nil ctx 兜底归一（etcdx#353）。
+	ctx = contextx.OrBackground(ctx)
 	insts, err := fetchInstances(ctx, d.cli, d.opt.Prefix, d.opt.Group, serviceName)
 	if err != nil {
 		return nil, err
@@ -46,6 +49,8 @@ func (d *Discoverer) Discover(ctx context.Context, serviceName string) ([]regcor
 // DiscoverAll 与 Discover 返回同一集合：etcd 无独立健康状态，死实例已随
 // 租约到期自动消失；区别仅在无实例时返回空切片而非 ErrNoInstances。
 func (d *Discoverer) DiscoverAll(ctx context.Context, serviceName string) ([]regcore.Instance, error) {
+	// nil ctx 兜底归一（etcdx#353）。
+	ctx = contextx.OrBackground(ctx)
 	return fetchInstances(ctx, d.cli, d.opt.Prefix, d.opt.Group, serviceName)
 }
 

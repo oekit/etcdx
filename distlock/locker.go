@@ -13,6 +13,7 @@ import (
 
 	"github.com/oekit/concurrency/async"
 	"github.com/oekit/logx"
+	"github.com/oekit/pkg/contextx"
 	pkgdistlock "github.com/oekit/pkg/distlock"
 	pkgerrors "github.com/oekit/pkg/errors"
 	stringx "github.com/oekit/pkg/stringx"
@@ -212,6 +213,8 @@ func NewEtcdLocker(cli *clientv3.Client, opts ...EtcdLockerOptionFunc) (*EtcdLoc
 
 // TryLock 非阻塞尝试获取锁：新建 Session（租约 ttl + 自动续约）后 Mutex.TryLock。
 func (l *EtcdLocker) TryLock(ctx context.Context, key string, ttl time.Duration) (string, error) {
+	// nil ctx 兜底归一（etcdx#353）。
+	ctx = contextx.OrBackground(ctx)
 	return l.acquire(ctx, key, ttl, func(ctx context.Context, m *concurrency.Mutex) error {
 		if err := m.TryLock(ctx); err != nil {
 			if errors.Is(err, concurrency.ErrLocked) {
@@ -226,6 +229,8 @@ func (l *EtcdLocker) TryLock(ctx context.Context, key string, ttl time.Duration)
 // Lock 阻塞获取锁（revision 公平排队），timeout 内未获得返回 ErrLockTimeout。
 // timeout≤0 为单次非阻塞尝试（与 redisx 对齐，#66）：忙时返回 ErrLockTimeout。
 func (l *EtcdLocker) Lock(ctx context.Context, key string, ttl, timeout time.Duration) (string, error) {
+	// nil ctx 兜底归一（etcdx#353）。
+	ctx = contextx.OrBackground(ctx)
 	return l.acquire(ctx, key, ttl, func(ctx context.Context, m *concurrency.Mutex) error {
 		// timeout≤0：单次非阻塞尝试。redisx 的 Lock 先 TryLock 一次再看
 		// deadline ⇒ timeout=0 仍有一次尝试；此前这里 WithTimeout(ctx, 0)
@@ -428,6 +433,8 @@ func (l *EtcdLocker) setHeld(key, ownerID string, h *heldLock) {
 // 「锁键从 etcd 删除」的契约结果（撤销租约删除该会话全部键），按成功
 // 处理并删除记录；仅两次操作都失败才保留记录返回错误。
 func (l *EtcdLocker) Unlock(ctx context.Context, key, ownerID string) error {
+	// nil ctx 兜底归一（etcdx#353）。
+	ctx = contextx.OrBackground(ctx)
 	l.mu.Lock()
 	h := l.held[key][ownerID]
 	if h == nil || h.releasing {
@@ -458,6 +465,8 @@ func (l *EtcdLocker) Unlock(ctx context.Context, key, ownerID string) error {
 // 汇总返回，下一次 Close/Unlock 可继续重试。并发 Unlock 正在释放
 // （releasing）的条目跳过，由其调用方负责结果。
 func (l *EtcdLocker) Close(ctx context.Context) error {
+	// nil ctx 兜底归一（etcdx#353）。
+	ctx = contextx.OrBackground(ctx)
 	type closeEntry struct {
 		key     string
 		ownerID string
