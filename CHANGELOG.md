@@ -2,6 +2,10 @@
 
 所有 notable 变更记录如下。格式参考 [Keep a Changelog](https://keepachangelog.com/)。
 
+## [v0.7.5] — 2027-01-01
+
+- 矩阵依赖地板对齐：concurrency v0.55.3 → v0.55.8、core v0.25.3 → v0.25.6、logx v0.19.2 → v0.20.2、pkg v0.93.1 → v0.94.4、registry v0.12.2 → v0.12.4；无 API 变更
+
 ## [v0.7.4] — 2026-12-28
 
 - fix: 导出 ctx 入口统一 nil ctx 兜底归一；修正 README/doc.go 快速接入示例（#351 #353）
